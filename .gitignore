@@ -1,0 +1,11 @@
+*
+!/.gitignore
+!/.env.example
+!/README.md
+!/AGENT.md
+!/PROMPT.md
+!/requirements.txt
+!/gallery.py
+!/classify.py
+!/index.html
+!/test_gallery.py

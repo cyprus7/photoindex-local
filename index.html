@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Снимки · PhotoIndex</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f0;color:#212824;font:15px system-ui,sans-serif;--g:#145f51;--line:#dedfd6}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:11px;padding:10px 13px;min-height:42px;max-width:100%}
+button,select{cursor:pointer}
+button:disabled{opacity:.42;cursor:default}
+button:hover:not(:disabled){border-color:var(--g)}
+button.on,.primary{color:white;background:var(--g);border-color:var(--g)}
+.danger{color:#ac402e}
+button:focus-visible,input:focus-visible{outline:3px solid #56b5a7}
+header,main{max-width:1800px;margin:auto;padding:20px 4vw}
+header{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+.mark{display:grid;place-items:center;background:var(--g);color:white;width:38px;height:38px;border-radius:12px;font-size:23px}
+header b{font-size:21px;letter-spacing:-.7px}
+small,.muted{color:#606a62;font-size:13px}
+.grow{flex:1;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar{margin:14px 0}
+.tabs{display:flex;gap:6px;overflow:auto;padding:3px 0 7px}
+.tabs button{white-space:nowrap;border-radius:24px}
+.tabs button:not(.on){background:transparent;border-color:transparent}
+.tabs button:hover{background:#e5ebe5}
+h1{font-size:clamp(26px,3vw,40px);font-weight:550;letter-spacing:-1.3px;margin:12px 0}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(182px,1fr));gap:18px 10px;margin:16px 0 24px}
+.tile{position:relative;min-width:0}
+.tile>button:first-child{width:100%;display:block;padding:0;overflow:hidden;border:0;background:#e6e8df;aspect-ratio:1;border-radius:13px}
+.tile img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.tile:hover img{transform:scale(1.035)}
+.tile .pick{position:absolute;top:8px;left:8px;min-height:28px;width:28px;padding:0;border-radius:50%;border:2px solid white;background:#2224;color:white;box-shadow:0 1px 5px #0002}
+.tile .pick.on{background:var(--g)}
+.chosen{outline:3px solid var(--g);outline-offset:2px}
+.cap{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:5px 2px 0;font-size:13px}
+.chip{font-size:13px;min-height:32px;padding:6px 10px;border-radius:18px}
+.tag{background:#dfede6;color:#105346;border:0}
+#bulk{position:sticky;top:6px;background:#e3ede6;z-index:3;padding:10px;border-radius:14px;box-shadow:0 3px 14px #0001}
+dialog{border:none;border-radius:18px;padding:0;color:inherit;max-width:96vw}
+dialog::backdrop{background:#101a18bc}
+#viewer{width:1350px;background:#faf9f5}
+.layout{display:grid;grid-template-columns:1fr 365px;height:90dvh}
+.stage{position:relative;background:#141817;display:grid;place-items:center;min-width:0;min-height:0}
+.stage img{position:absolute;max-width:100%;max-height:100%;color:white}
+.stage button{position:absolute;top:48%;background:#0007;color:white;border:none;font-size:25px}
+aside{padding:21px;overflow:auto}
+aside h3{margin:20px 0 8px;font-size:14px}
+#filename{font-size:17px;font-weight:600;overflow-wrap:anywhere;margin:16px 0 6px}
+#path{overflow-wrap:anywhere}
+#notice{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:8;background:#183c34;color:white;padding:10px 16px;border-radius:15px}
+#notice button{margin-left:10px;color:#183c34}
+#login{padding:25px}
+#pager{justify-content:center;margin-bottom:65px}
+[hidden]{display:none!important}
+.err{color:#ad371d}
+.slot{padding:16px;color:#66746d}
+#q{min-width:220px}
+#count{font-size:15px;letter-spacing:0;font-weight:400}
+
+@media(max-width:720px){header{padding:12px 14px}
+main{padding:9px 12px}
+#grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 5px}
+.cap{font-size:11px}
+.layout{display:flex;flex-direction:column;height:96dvh}
+.stage{flex:0 0 46%}
+aside{padding:12px 16px}
+#viewer{max-width:100vw;border-radius:12px;width:100vw}
+#q{flex-basis:100%}
+#sort,#src{max-width:49%;flex:1;font-size:14px}
+.tile .pick{left:4px;top:4px}
+header small{display:none}
+#bulk{font-size:13px}
+#bulk input{min-width:90px}
+input{font-size:16px}
+.tabs button{padding:7px 10px}
+#allpick{font-size:13px}
+}
+
+</style>
+</head>
+<body>
+<header>
+<span class="mark">◩</span>
+<b>Снимки</b>
+<small>PhotoIndex</small>
+<span class="grow">
+</span>
+<button id="refresh" title="Обновить">↻</button>
+<button id="trash">Корзина</button>
+</header>
+<main>
+<nav class="tabs" id="tabs">
+</nav>
+<div class="row">
+<h1 id="heading">Фотографии</h1>
+<span class="muted" id="count">
+</span>
+<span class="grow">
+</span>
+<button id="allpick">Выбрать страницу</button>
+</div>
+<div class="row bar">
+<input class="grow" id="q" type="search" placeholder="Поиск по имени, папке, дате или тегу">
+<select id="src" aria-label="Источник">
+</select>
+<select id="sort" aria-label="Порядок">
+<option value="new">Сначала новые</option>
+<option value="old">Сначала старые</option>
+<option value="size">По размеру</option>
+<option value="name">По пути</option>
+</select>
+</div>
+<div id="filters" class="row">
+</div>
+<div class="row bar" id="bulk" hidden>
+<b id="num">
+</b>
+<input class="grow" id="batchtag" placeholder="Общий тег" list="known">
+<button id="batchadd">+ Тег</button>
+<button id="batchdel">− Тег</button>
+<button id="batchdone">Проверено</button>
+<button id="batchtrash" class="danger">
+</button>
+<button id="unpick">Снять выбор</button>
+</div>
+<div id="err" class="err">
+</div>
+<div id="grid">
+</div>
+<div id="pager" class="row">
+</div>
+<datalist id="known">
+</datalist>
+</main>
+<dialog id="viewer">
+<div class="layout">
+<div class="stage">
+<img id="big" alt="Предпросмотр недоступен">
+<button id="prev" style="left:6px" aria-label="Предыдущий">‹</button>
+<button id="next" style="right:6px" aria-label="Следующий">›</button>
+</div>
+<aside>
+<div class="row">
+<small id="pos" class="grow">
+</small>
+<button id="close">Закрыть ×</button>
+</div>
+<div id="filename">
+</div>
+<small id="path">
+</small>
+<div class="bar row">
+<button id="done">
+</button>
+<button id="move" class="danger">
+</button>
+</div>
+<h3>Мои теги</h3>
+<div id="mine" class="row">
+</div>
+<div class="row bar">
+<input class="grow" id="custom" placeholder="Новый тег" list="known">
+<button id="add" class="primary">Добавить</button>
+</div>
+<div id="ideas">
+</div>
+<div id="vocab">
+</div>
+<p class="err" id="editerr">
+</p>
+</aside>
+</div>
+</dialog>
+<dialog id="login">
+<form id="auth">
+<h2>Вход в архив</h2>
+<p>Введите ключ с домашнего компьютера</p>
+<input type="password" id="secret" autocomplete="current-password" required> <button class="primary">Войти</button>
+<p class="err" id="autherr">
+</p>
+</form>
+</dialog>
+<div id="notice" hidden>
+</div>
+<script>
+const $ = id => document.getElementById(id),
+    modes = {
+        main: 'Фотографии',
+        all: 'Все файлы',
+        todo: 'Без проверки',
+        dups: 'Точные дубли',
+        ai: 'Подсказки модели',
+        trash: 'Корзина'
+    }
+const groups = {
+    'Назначение': ['личное', 'работа', 'смешанное', 'уточнить'],
+    'Сюжет': ['семья', 'дети', 'портрет', 'поездка', 'прогулка', 'пляж', 'природа', 'цветы', 'еда', 'интерьер', 'мероприятие'],
+    'Материалы': ['товар', 'косметика', 'документ', 'чек', 'переписка', 'объявление', 'афиша', 'перевод', 'иллюстрация'],
+    'Отбор': ['избранное', 'на память', 'серия', 'размыто', 'временное', 'пересмотреть']
+}
+let mode = 'main',
+    page = 0,
+    items = [],
+    total = 0,
+    index = 0,
+    seq = 0,
+    meta = {
+        tags: {}
+    },
+    timer, toast, dirty = false
+const selected = new Set(),
+    tags = new Set(),
+    fmt = n => n.toLocaleString('ru-RU')
+
+function btn(s, f, cls = '') {
+    let b = document.createElement('button');
+    b.textContent = s;
+    b.className = cls;
+    b.onclick = f;
+    return b
+}
+
+function fail(e) {
+    $($('viewer').open ? 'editerr' : 'err').textContent = e.message
+}
+async function api(url, data) {
+    let r = await fetch(url, data ? {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Gallery': '1'
+        },
+        body: JSON.stringify(data)
+    } : {})
+    if (r.status === 401) {
+        if (!$('login').open) $('login').showModal();
+        throw Error('Нужен ключ доступа')
+    }
+    if (!r.ok) throw Error('Не удалось выполнить запрос · ' + r.status)
+    return r.json()
+}
+$('login').oncancel = e => e.preventDefault()
+$('auth').onsubmit = async e => {
+    e.preventDefault();
+    try {
+        await api('/login', {
+            key: $('secret').value.trim()
+        });
+        $('secret').value = '';
+        $('login').close();
+        start()
+    } catch {
+        $('autherr').textContent = 'Проверьте ключ'
+    }
+}
+async function info() {
+    meta = await api('/info');
+    let src = $('src'),
+        old = src.value
+    src.replaceChildren(new Option('Все источники', ''), ...Object.entries(meta.sources).map(([v, n]) => new Option(v + ' · ' + fmt(n), v)))
+    if (old) src.value = old
+    $('trash').textContent = 'Корзина · ' + fmt(meta.trash)
+    $('known').replaceChildren(...new Set([...Object.keys(meta.tags), ...Object.values(groups).flat()].map(t => new Option(t, t))))
+}
+
+function jump(m) {
+    mode = m;
+    tags.clear();
+    $('src').value = '';
+    $('q').value = '';
+    load(0)
+}
+
+function bulk() {
+    $('bulk').hidden = !selected.size;
+    $('num').textContent = selected.size + ' выбрано';
+    $('batchtrash').textContent = mode === 'trash' ? 'Вернуть' : 'В корзину'
+    for (let el of $('grid').children) {
+        if (!el.dataset.id) continue;
+        let active = selected.has(+el.dataset.id);
+        el.firstChild.classList.toggle('chosen', active);
+        el.lastChild.classList.toggle('on', active);
+        el.lastChild.textContent = active ? '✓' : ''
+    }
+}
+async function load(p = 0) {
+    let token = ++seq
+    let params = new URLSearchParams({
+        mode,
+        page: p,
+        q: $('q').value,
+        src: $('src').value,
+        sort: $('sort').value
+    });
+    for (let t of tags) params.append('tag', t)
+    try {
+        let r = await api('/list?' + params);
+        if (token !== seq) return
+        items = r.items;
+        total = r.total;
+        page = r.page;
+        selected.clear();
+        $('err').textContent = ''
+        $('tabs').replaceChildren(...Object.entries(modes).filter(([k]) => k !== 'trash').map(([k, v]) => btn(v, () => jump(k), mode === k ? 'on' : '')))
+        $('heading').textContent = modes[mode];
+        $('count').textContent = fmt(total)
+        $('filters').replaceChildren(...[...new Set([...tags, ...Object.keys(meta.tags).slice(0, 18)])].map(t => btn(t + (tags.has(t) ? ' ×' : ''), () => {
+            tags.has(t) ? tags.delete(t) : tags.add(t);
+            load()
+        }, 'chip ' + (tags.has(t) ? 'on' : 'tag'))))
+        let grid = $('grid');
+        grid.replaceChildren()
+        items.forEach((v, i) => {
+            let el = document.createElement('div');
+            el.className = 'tile';
+            el.dataset.id = v.id
+            let b = btn('', () => show(i));
+            b.title = v.name;
+            let im = new Image();
+            im.loading = 'lazy';
+            im.alt = v.src;
+            im.src = '/image/' + v.id + '/420';
+            im.onerror = () => {
+                b.textContent = v.size ? 'Нет превью' : 'Пустой файл'
+            };
+            b.append(im)
+            let cap = document.createElement('div');
+            cap.className = 'cap';
+            cap.textContent = (v.reviewed ? '✓ ' : '') + (v.tags.join(' · ') || v.day || v.src)
+            let pick = btn('', () => {
+                selected.has(v.id) ? selected.delete(v.id) : selected.add(v.id);
+                bulk()
+            }, 'pick');
+            pick.setAttribute('aria-label', 'Выбрать файл')
+            el.append(b, cap, pick);
+            grid.append(el)
+        })
+        if (!total) grid.textContent = 'Здесь пока нет снимков.'
+        bulk()
+        let pages = Math.ceil(total / 48),
+            back = btn('←', () => turn(page - 1)),
+            next = btn('→', () => turn(page + 1))
+        back.disabled = !page;
+        next.disabled = page + 1 >= pages
+        let num = document.createElement('input');
+        num.type = 'number';
+        num.min = 1;
+        num.max = pages;
+        num.value = page + 1;
+        num.style.width = '90px';
+        num.onchange = () => turn(+num.value - 1)
+        $('pager').replaceChildren(back, num, 'из ' + fmt(pages), next);
+        $('pager').hidden = !total
+    } catch (e) {
+        fail(e)
+    }
+}
+
+function turn(p) {
+    load(p);
+    scrollTo(0, 0)
+}
+
+function show(i) {
+    index = i;
+    let v = items[i];
+    if (!v) return
+    $('editerr').textContent = '';
+    $('big').src = '/image/' + v.id + '/1800';
+    $('custom').value = ''
+    $('filename').textContent = v.name.split('/').pop();
+    $('path').textContent = v.name.split('/').slice(0, -1).join('/') + ' · ' + (v.size / 1e6).toFixed(2) + ' МБ'
+    $('pos').textContent = fmt(page * 48 + i + 1) + ' / ' + fmt(total) + ' · ' + v.src
+    $('prev').disabled = !i && !page;
+    $('next').disabled = page * 48 + i + 1 >= total
+    panel();
+    if (!$('viewer').open) $('viewer').showModal();
+    document.querySelector('aside').scrollTop = 0
+}
+
+function panel() {
+    let v = items[index];
+    $('move').textContent = v.trash ? 'Вернуть' : 'В корзину';
+    $('done').textContent = v.reviewed ? '✓ Проверено' : 'Проверено';
+    $('done').className = v.reviewed ? 'on' : ''
+    $('mine').replaceChildren(...v.tags.map(t => btn(t + ' ×', () => change('remove', t), 'chip tag')))
+    let render = (id, obj) => {
+        let el = $(id);
+        el.replaceChildren();
+        for (let [k, list] of Object.entries(obj)) {
+            let h = document.createElement('h3');
+            h.textContent = k;
+            let line = document.createElement('div');
+            line.className = 'row'
+            for (let t of list) {
+                let active = v.tags.includes(t);
+                line.append(btn(t + (id === 'ideas' ? ' ' + Math.round(v.ai[t] * 100) + '%' : ''), () => change(active ? 'remove' : 'add', t), 'chip ' + (active ? 'on' : '')))
+            }
+            el.append(h, line)
+        }
+    }
+    render('ideas', Object.keys(v.ai).length ? {
+        'Предложения Qwen': Object.keys(v.ai)
+    } : {});
+    render('vocab', groups)
+}
+async function change(op, tag) {
+    let v = items[index],
+        t = tag?.trim().toLowerCase();
+    if (tag !== undefined && !t) return
+    let value = !v[op]
+    try {
+        await api('/edit', {
+            ids: [v.id],
+            op,
+            tag: t,
+            value
+        });
+        dirty = true
+        if (op === 'trash') {
+            $('viewer').close();
+            undo([v.id], value);
+            return
+        }
+        if (op === 'add') {
+            if (!v.tags.includes(t)) v.tags.push(t);
+            $('custom').value = ''
+        } else if (op === 'remove') v.tags = v.tags.filter(x => x !== t)
+        else v[op] = +value
+        panel()
+    } catch (e) {
+        fail(e)
+    }
+}
+async function reload() {
+    await info();
+    await load(page)
+}
+
+function undo(ids, value) {
+    clearTimeout(toast);
+    let el = $('notice');
+    el.hidden = false;
+    el.replaceChildren(value ? 'В корзине' : 'Восстановлено', btn('Отменить', async () => {
+        try {
+            await api('/edit', {
+                ids,
+                op: 'trash',
+                value: !value
+            });
+            el.hidden = true;
+            await reload()
+        } catch (e) {
+            fail(e)
+        }
+    }));
+    toast = setTimeout(() => el.hidden = true, 9000)
+}
+async function multi(op) {
+    let ids = [...selected],
+        tag = $('batchtag').value.trim(),
+        value = op === 'trash' ? mode !== 'trash' : true
+    if (['add', 'remove'].includes(op) && !tag) {
+        $('batchtag').focus();
+        return
+    }
+    try {
+        await api('/edit', {
+            ids,
+            op,
+            tag,
+            value
+        });
+        if (op === 'trash') undo(ids, value);
+        await reload()
+    } catch (e) {
+        fail(e)
+    }
+}
+async function step(d) {
+    let i = index + d;
+    if (i >= 0 && i < items.length) return show(i)
+    if (page * 48 + i < 0 || page * 48 + i >= total) return
+    if (dirty) {
+        await info();
+        dirty = false
+    }
+    await load(page + d);
+    show(d > 0 ? 0 : items.length - 1)
+}
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1)
+$('viewer').onkeydown = e => {
+    if (e.target.tagName !== 'INPUT' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) step(e.key === 'ArrowLeft' ? -1 : 1)
+}
+$('viewer').onclose = () => {
+    if (dirty) {
+        dirty = false;
+        reload().catch(fail)
+    }
+}
+$('close').onclick = () => $('viewer').close();
+$('move').onclick = () => change('trash');
+$('done').onclick = () => change('reviewed');
+$('add').onclick = () => change('add', $('custom').value)
+$('custom').onkeydown = e => {
+    if (e.key === 'Enter') $('add').click()
+}
+$('unpick').onclick = () => {
+    selected.clear();
+    bulk()
+};
+$('allpick').onclick = () => {
+    items.forEach(v => selected.add(v.id));
+    bulk()
+}
+for (let [id, op] of Object.entries({
+        batchadd: 'add',
+        batchdel: 'remove',
+        batchdone: 'reviewed',
+        batchtrash: 'trash'
+    })) $(id).onclick = () => multi(op)
+$('trash').onclick = () => jump(mode === 'trash' ? 'main' : 'trash');
+$('refresh').onclick = () => reload().catch(fail)
+$('q').oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => load(), 250)
+};
+$('sort').onchange = $('src').onchange = () => load()
+async function start() {
+    try {
+        await info();
+        await load()
+    } catch (e) {
+        fail(e)
+    }
+}
+start()
+</script></body></html>
